@@ -246,6 +246,61 @@ async def async_place_devices(hass: HomeAssistant, entry, plan: Plan) -> None:
                     entreg.async_update_entity(eid, hidden_by=er.RegistryEntryHider.INTEGRATION)
 
 
+def _grenton_label(unique_id: str, objects: dict[str, dict]) -> str | None:
+    """'<Grenton name> (<CLU>)' for an entity's unique_id (<clu id>_<lua name>_<n>), from an
+    inventory; None if no CLU of the inventory matches."""
+    for clu_id in sorted(objects, key=len, reverse=True):     # "CLU1_HTTP" before "CLU1"
+        if unique_id.startswith(clu_id + "_"):
+            lua = unique_id[len(clu_id) + 1:].rsplit("_", 1)[0]
+            o = objects[clu_id].get(lua) or {}
+            return f"{o.get('project_name') or lua} ({clu_id})"
+    return None
+
+
+def missing_entities(hass: HomeAssistant, entry, plan: Plan, old_objects: dict[str, dict],
+                     known: dict[str, str]) -> dict[str, str]:
+    """Registry entities of this entry that no object provides any more (removed from the
+    project, or no longer exposed by their name): unique_id -> '<Grenton name> (<CLU>)'.
+    Nothing is removed (smarthome #47); the names come from when the object was last seen."""
+    from homeassistant.helpers import entity_registry as er
+
+    live = {e.unique_id for d in plan.devices for e in d.entities}
+    out: dict[str, str] = {}
+    for ent in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
+        if ent.unique_id in live:
+            continue
+        out[ent.unique_id] = (known.get(ent.unique_id) or _grenton_label(ent.unique_id, old_objects)
+                              or ent.entity_id)
+    return out
+
+
+def _issue(hass: HomeAssistant, issue_id: str, key: str, placeholders: dict[str, str] | None) -> None:
+    """Create the Repairs issue, or delete it when placeholders is None."""
+    from homeassistant.helpers import issue_registry as ir
+
+    if placeholders is None:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
+        severity=ir.IssueSeverity.WARNING, translation_key=key, translation_placeholders=placeholders)
+
+
+def report_missing(hass: HomeAssistant, entry, missing: dict[str, str]) -> None:
+    lines = sorted(set(missing.values()))
+    _issue(hass, f"entities_missing_{entry.entry_id}", "entities_missing",
+           {"objects": "\n".join(f"- {l}" for l in lines[:100])} if lines else None)
+    if lines:
+        _LOGGER.warning("Grenton objects no longer in the project (entities kept): %s", ", ".join(lines))
+
+
+def report_unreachable(hass: HomeAssistant, entry, kept: list[str], clus) -> None:
+    names = {c.id: (c.name or c.id) for c in clus}
+    lines = [f"- {names.get(c, c)} ({c})" if names.get(c, c) != c else f"- {c}" for c in kept]
+    _issue(hass, f"clu_unreachable_{entry.entry_id}", "clu_unreachable",
+           {"clus": "\n".join(lines)} if lines else None)
+
+
 def report_renames(hass: HomeAssistant, entry, renames: list[str]) -> None:
     from homeassistant.helpers import issue_registry as ir
 

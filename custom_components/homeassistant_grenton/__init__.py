@@ -142,13 +142,16 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: GrentonConfigEntr
     grammar = await GM.async_load_grammar(hass, config_entry)
     if grammar is not None:
         # Grammar mode (smarthome #31): names decide; see grammar_mode.py.
-        objects, kept = await GM.async_refresh_inventory(hass, clus, config_data["objects"])
-        if objects != config_data["objects"] or not config_data.get("grammar_mode"):
+        old_objects = config_data["objects"]
+        objects, kept = await GM.async_refresh_inventory(hass, clus, old_objects)
+        plan = GM.build(objects, grammar, coordinator)
+        missing = GM.missing_entities(hass, config_entry, plan, old_objects, config_data.get("missing", {}))
+        new_data = {**config_data, "objects": objects, "grammar_mode": True, "missing": missing}
+        if new_data != dict(config_data):
             # Saved before the update listener is registered, so this doesn't reload the entry.
             # grammar_mode marks the entry: from now on a missing grammar file refuses setup.
-            hass.config_entries.async_update_entry(
-                config_entry, data={**config_data, "objects": objects, "grammar_mode": True})
-        plan = GM.build(objects, grammar, coordinator)
+            # missing keeps the Grenton names of vanished objects for the Repairs issue (#47).
+            hass.config_entries.async_update_entry(config_entry, data=new_data)
         devices = plan.devices
         _LOGGER.info("Grammar mode: %d device(s) from %s; not implemented yet: %s",
                      len(devices), GM.grammar_path(hass, dict(config_entry.options)),
@@ -160,6 +163,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: GrentonConfigEntr
         await _cleanup_domain_changed_entities(hass, config_entry, devices)
         await GM.async_place_devices(hass, config_entry, plan)
         GM.report_renames(hass, config_entry, renames)
+        GM.report_missing(hass, config_entry, missing)
+        GM.report_unreachable(hass, config_entry, kept, clus)
     else:
         # Filter objects to those the user selected; fall back to all for older entries
         # that pre-date the selection feature (no selected_objects key in options).

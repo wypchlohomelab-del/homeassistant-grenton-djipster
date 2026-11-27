@@ -445,6 +445,14 @@
     "entities_renamed": {
       "title": "Zmieniono nazwy encji Grenton",
       "description": "Nazwy w Grentonie się zmieniły, więc zmieniły się te identyfikatory encji. Automatyzacje, skrypty i pulpity używające starych identyfikatorów trzeba poprawić:\n\n{renames}"
+    },
+    "entities_missing": {
+      "title": "Obiekty Grenton usunięte z projektu",
+      "description": "Te obiekty Grenton były w Home Assistant, ale nie ma ich już w projekcie Grenton albo ich nazwy już ich nie udostępniają. Ich encje zostały zachowane (niedostępne), żeby nic, co z nich korzysta, nie przestało działać bez ostrzeżenia. Usuń je w Home Assistant, gdy nie będą potrzebne; to powiadomienie zniknie, gdy niczego nie będzie brakować.\n\n{objects}"
+    },
+    "clu_unreachable": {
+      "title": "Nie odczytano CLU Grenton",
+      "description": "Nie udało się odczytać pliku projektu (om.lua) tych CLU podczas ładowania integracji, więc Home Assistant zostawił ich obiekty bez zmian. Sprawdź, czy CLU jest włączone i osiągalne, a potem przeładuj integrację:\n\n{clus}"
     }
   },
   "exceptions": {

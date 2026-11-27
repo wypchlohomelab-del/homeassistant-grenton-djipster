@@ -445,6 +445,14 @@
     "entities_renamed": {
       "title": "Grenton entities renamed",
       "description": "Grenton names changed, so these entity IDs changed with them. Automations, scripts and dashboards that use the old IDs need updating:\n\n{renames}"
+    },
+    "entities_missing": {
+      "title": "Grenton objects no longer in the project",
+      "description": "These Grenton objects were in Home Assistant but are gone from the Grenton project, or their names no longer expose them. Their entities are kept (unavailable) so that nothing that uses them breaks silently. Remove them in Home Assistant when they are no longer needed; this notice clears once nothing is missing.\n\n{objects}"
+    },
+    "clu_unreachable": {
+      "title": "Grenton CLU not read",
+      "description": "The project file (om.lua) of these CLUs couldn't be read when the integration loaded, so Home Assistant kept their objects as they were. Check that the CLU is on and reachable, then reload the integration:\n\n{clus}"
     }
   },
   "exceptions": {
