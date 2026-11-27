@@ -92,7 +92,9 @@ def _factory(type_id: int | None, role: N.Role, g: N.Grammar | None = None):
 
     d = role.domain
     if type_id == 4:
-        return {"light": M._make_light_switch, "switch": M._make_switch}.get(d)
+        return {"light": M._make_light_switch, "switch": M._make_switch, "valve": M._make_valve}.get(d)
+    if type_id == 40 and d == "binary_sensor":
+        return M._make_presence
     if type_id == 5 and d == "light":
         return M._make_dimmer
     if type_id == 49 and d == "light":
@@ -126,7 +128,7 @@ def build(objects: dict[str, dict], g: N.Grammar, coordinator) -> Plan:
                 continue
             make = _factory(o.get("type_id"), r.role, g)
             if make is None:
-                plan.skipped.append(f"{name} ({r.role.domain})")   # e.g. presence: #44
+                plan.skipped.append(f"{name} ({r.role.domain})")   # e.g. a relay as a cover (gate)
                 continue
             dev_id = f"{clu_id}_{lua}"
             device = make(clu_id, lua, name, dev_id, coordinator)
@@ -154,10 +156,11 @@ def _domain_of(entity) -> str | None:
     from homeassistant.components.light import LightEntity
     from homeassistant.components.sensor import SensorEntity
     from homeassistant.components.switch import SwitchEntity
+    from homeassistant.components.valve import ValveEntity
 
     for cls, dom in ((LightEntity, "light"), (SwitchEntity, "switch"), (CoverEntity, "cover"),
                      (BinarySensorEntity, "binary_sensor"), (SensorEntity, "sensor"),
-                     (EventEntity, "event"), (ClimateEntity, "climate")):
+                     (EventEntity, "event"), (ClimateEntity, "climate"), (ValveEntity, "valve")):
         if isinstance(entity, cls):
             return dom
     return None

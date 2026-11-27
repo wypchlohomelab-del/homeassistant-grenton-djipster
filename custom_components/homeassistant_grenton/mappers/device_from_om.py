@@ -29,6 +29,7 @@ from ..domain.entities.light_rgb import GrentonEntityLightRgb, GrentonEntityLigh
 from ..domain.entities.presence import GrentonEntityPresence
 from ..domain.entities.roller_shutter_v3 import GrentonEntityRollerShutterV3
 from ..domain.entities.thermostat import GrentonEntityThermostat
+from ..domain.entities.valve import GrentonEntityValve
 from ..domain.entities.value import GrentonEntityValue
 from ..domain.state_object import GrentonAttributeValueObject
 from ..domain.action import GrentonActionAttribute, GrentonActionMethod
@@ -98,6 +99,25 @@ def _make_light_switch(
         state_object=_attr(clu_id, lua, "0"),
         action_on=_exec(clu_id, lua, "0", "1"),
         action_off=_exec(clu_id, lua, "0", "0"),
+        device_info=device.device_info,
+    )
+    device.entities = [entity]
+    return device
+
+
+def _make_valve(
+    clu_id: str, lua: str, name: str, dev_id: str,
+    coordinator: GrentonCoordinator,
+) -> GrentonDeviceOnOff:
+    # DOUT driving a valve (irrigation section, water valve): execute(0,"1"|"0") opens/closes
+    device = GrentonDeviceOnOff(type="DOUT", id=dev_id, entities=[], name=name)
+    entity = GrentonEntityValve(
+        coordinator=coordinator,
+        id=f"{dev_id}_0",
+        label=None,
+        state_object=_attr(clu_id, lua, "0"),
+        action_open=_exec(clu_id, lua, "0", "1"),
+        action_close=_exec(clu_id, lua, "0", "0"),
         device_info=device.device_info,
     )
     device.entities = [entity]

@@ -53,6 +53,7 @@ PLATFORMS: list[Platform] = [
     Platform.CAMERA,
     Platform.CLIMATE,
     Platform.EVENT,
+    Platform.VALVE,
 ]
 
 
@@ -228,6 +229,7 @@ async def _cleanup_domain_changed_entities(
     from homeassistant.components.climate import ClimateEntity
     from homeassistant.components.button import ButtonEntity
     from homeassistant.components.number import NumberEntity
+    from homeassistant.components.valve import ValveEntity
 
     entity_reg = er.async_get(hass)
 
@@ -253,6 +255,8 @@ async def _cleanup_domain_changed_entities(
                 domain = "button"
             elif isinstance(entity, NumberEntity):
                 domain = "number"
+            elif isinstance(entity, ValveEntity):
+                domain = "valve"
             else:
                 continue
             live_domains[uid] = domain
