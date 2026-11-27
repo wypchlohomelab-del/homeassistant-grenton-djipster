@@ -1,9 +1,15 @@
 {
   "title": "Grenton Home Assistant",
-
   "config": {
     "step": {
       "user": {
+        "title": "Konfiguracja integracji Grenton",
+        "menu_options": {
+          "omp_upload": "Wgraj plik projektu .omp",
+          "om_api": "Połącz przez API Object Managera"
+        }
+      },
+      "omp_upload": {
         "title": "Wgraj plik projektu Grenton",
         "description": "Wgraj plik projektu Grenton (.omp) wyeksportowany z Object Manager. Integracja odczyta klucze szyfrowania i adresy CLU, a następnie pobierze spis obiektów z każdego CLU przez TFTP.",
         "data": {
@@ -12,25 +18,67 @@
         "data_description": {
           "omp_file": "Plik .omp zapisany przez Object Manager (Plik → Zapisz projekt)"
         }
+      },
+      "om_api": {
+        "title": "Połącz przez Object Manager",
+        "description": "Podaj adres Object Managera i PIN widoczny w oknie **Wyślij do urządzenia mobilnego**. Object Manager musi być uruchomiony w sieci.",
+        "data": {
+          "om_host": "Adres Object Managera",
+          "om_pin": "Kod PIN"
+        },
+        "data_description": {
+          "om_host": "Adres IP lub nazwa hosta, np. 192.168.1.100 (domyślnie port 9998)",
+          "om_pin": "6-cyfrowy token z okna Wyślij do urządzenia mobilnego (spacje są ignorowane)"
+        }
+      },
+      "select_devices": {
+        "title": "Wybierz urządzenia",
+        "description": "Znaleziono {total_devices} obsługiwanych urządzeń w {total_clus} CLU. Wybierz, które urządzenia dodać do Home Assistant. Więcej urządzeń możesz dodać później przez opcje integracji.",
+        "data": {
+          "devices": "Urządzenia"
+        }
       }
     },
     "error": {
       "invalid_omp": "Plik nie jest prawidłowym plikiem projektu Grenton (.omp).",
-      "no_clus": "W pliku projektu nie znaleziono CLU. Upewnij się, że plik .omp zawiera co najmniej jeden CLU.",
+      "no_clus": "Nie znaleziono CLU. Upewnij się, że projekt zawiera co najmniej jeden CLU.",
+      "no_devices_selected": "Wybierz co najmniej jedno urządzenie.",
+      "om_auth_failed": "Błąd uwierzytelniania. Sprawdź PIN — musi być zgodny z tokenem widocznym w oknie Wyślij do urządzenia mobilnego.",
+      "om_connection_failed": "Nie można połączyć się z Object Managerem. Upewnij się, że OM jest uruchomiony i adres jest poprawny.",
+      "om_data_error": "Object Manager zwrócił nieoczekiwane dane. Sprawdź logi Home Assistant.",
+      "clu_key_wrong": "CLU nie odpowiedział na podany klucz. Sprawdź poprawność danych.",
       "unknown": "Nieoczekiwany błąd. Sprawdź logi Home Assistant."
     },
     "abort": {
-      "already_configured": "Ten projekt Grenton jest już skonfigurowany."
+      "already_configured": "Ten CLU Grenton jest już skonfigurowany.",
+      "no_devices": "Nie znaleziono obsługiwanych urządzeń. Upewnij się, że CLU są dostępne przez TFTP i projekt zawiera skonfigurowane urządzenia."
     }
   },
-
   "options": {
     "step": {
+      "init": {
+        "title": "Opcje Grenton",
+        "menu_options": {
+          "entity_list": "Konfiguruj encje",
+          "add_devices": "Dodaj więcej urządzeń",
+          "led_rgb_mode": "Tryb mapowania LED RGB/RGBW",
+          "device_mapping": "Przypisz obszary i klasy urządzeń",
+          "suggest_mapping": "Automatyczne sugestie obszarów z nazw urządzeń"
+        }
+      },
       "entity_list": {
         "title": "Konfiguruj encje",
         "description": "Wybierz encję, aby skonfigurować jej właściwości.",
         "data": {
           "entity": "Encja"
+        }
+      },
+      "add_devices": {
+        "title": "Dodaj więcej urządzeń",
+        "description": "Wybierz dodatkowe urządzenia z projektu Grenton, aby dodać je do Home Assistant. Integracja zostanie przeładowana po zapisaniu.",
+        "data": {
+          "add_all": "Dodaj wszystkie pozostałe urządzenia naraz",
+          "devices": "Urządzenia"
         }
       },
       "configure_sensor_class": {
@@ -74,15 +122,74 @@
         "data": {
           "device_class": "Klasa urządzenia"
         }
+      },
+      "device_mapping": {
+        "title": "Przypisz obszary i klasy urządzeń",
+        "description": "Wybierz urządzenie, aby przypisać je do obszaru lub zmienić klasę urządzenia.",
+        "data": {
+          "device": "Urządzenie"
+        }
+      },
+      "device_mapping_detail": {
+        "title": "Konfiguruj {device_name}",
+        "description": "Przypisz to urządzenie do obszaru. Opcjonalnie nadpisz klasę urządzenia dla każdej encji.",
+        "data": {
+          "area": "Obszar"
+        }
+      },
+      "suggest_template": {
+        "title": "Wykryty schemat nazewnictwa — {total_devices} urządzeń",
+        "description": "Tabela poniżej pokazuje, jak nazwy urządzeń dzielą się na segmenty (pewność: {confidence}). Ostatni wiersz pokazuje automatycznie wykrytą rolę każdej pozycji. Popraw role w liście rozwijalnej poniżej, jeśli coś jest nie tak, a następnie zatwierdź.\n\n{examples}\n\n**Nadpisanie typów modułów** — ustaw jak traktować niejednoznaczne typy sprzętu (np. wyjścia DOUT, które są lampami, nie przełącznikami):",
+        "data": {
+          "separator": "Styl separatora",
+          "seg_0": "Rola segmentu 1",
+          "seg_1": "Rola segmentu 2",
+          "seg_2": "Rola segmentu 3",
+          "seg_3": "Rola segmentu 4",
+          "seg_4": "Rola segmentu 5",
+          "seg_5": "Rola segmentu 6",
+          "mto_DOUT": "Wyjście DOUT → traktuj jako",
+          "mto_DIN": "Wejście DIN → traktuj jako",
+          "mto_SEN": "Czujnik analogowy SEN → traktuj jako",
+          "mto_PRE": "Detektor obecności PRE → traktuj jako"
+        }
+      },
+      "custom_keywords": {
+        "title": "Mapuj nierozpoznane segmenty nazw",
+        "description": "Znaleziono {unknown_count} nierozpoznany(ch) segment(ów) w {total_devices} urządzeniach: {keyword_list}.\n\nDla każdego słowa kluczowego: wybierz **obszar** (wpisz nową nazwę, aby go utworzyć w HA) **lub** wskaż **typ urządzenia**. Pozostaw oba pola puste, aby pominąć.",
+        "data": {}
+      },
+      "suggestions_review": {
+        "title": "Przejrzyj sugestie — {total_count} urządzeń",
+        "description": "**{area_count}** przypisań do obszarów, **{class_count}** nadpisań klasy urządzenia, **{unrecognised_count}** nierozpoznanych.\n\nPodgląd (pierwsze dopasowania — zatwierdź, aby zastosować wszystkie):\n\n{preview}\n\nIstniejące przypisania nie zostaną nadpisane."
+      },
+      "led_rgb_mode": {
+        "title": "Tryb mapowania LED RGB/RGBW",
+        "description": "Wybierz urządzenie LED do skonfigurowania.",
+        "data": {
+          "device": "Urządzenie"
+        }
+      },
+      "led_rgb_mode_set": {
+        "title": "Tryb mapowania LED",
+        "description": "Wybierz, jak to urządzenie LED ma być widoczne w Home Assistant. **Światło kolorowe** tworzy jedną encję ze sterowaniem kolorem. **Osobne kanały** tworzy niezależny ściemniacz dla każdego kanału R/G/B/W.",
+        "data": {
+          "mode": "Tryb"
+        }
       }
+    },
+    "error": {
+      "select_at_least_one": "Wybierz co najmniej jedno urządzenie."
     },
     "abort": {
       "no_configurable_entities": "Nie znaleziono konfigurowalnych encji.",
       "entity_not_found": "Wybrana encja nie została znaleziona.",
-      "entity_not_configurable": "Ta encja nie może być skonfigurowana."
+      "entity_not_configurable": "Ta encja nie może być skonfigurowana.",
+      "all_devices_added": "Wszystkie dostępne obsługiwane urządzenia zostały już dodane.",
+      "no_led_devices": "Brak aktywnych urządzeń LED RGB lub RGBW. Dodaj je najpierw przez 'Dodaj więcej urządzeń'.",
+      "no_devices_to_map": "Brak urządzeń do mapowania."
     }
   },
-
   "device": {
     "on_off": {
       "name": "Przełącznik On/Off"
@@ -124,7 +231,6 @@
       "name": "Kamera"
     }
   },
-  
   "entity": {
     "sensor": {
       "roller_shutter_state": {
@@ -136,10 +242,46 @@
           "unknown": "nieznany"
         }
       }
+    },
+    "event": {
+      "button": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "click": "Kliknięcie",
+              "double_click": "Podwójne kliknięcie",
+              "short_press": "Krótkie przytrzymanie",
+              "long_press": "Długie przytrzymanie"
+            }
+          }
+        }
+      }
+    },
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "schedule": "Harmonogram",
+              "manual": "Ręczny",
+              "holiday": "Urlop",
+              "heat_up": "Podgrzanie"
+            }
+          },
+          "manual_target": {
+            "name": "Temperatura ręczna"
+          }
+        }
+      }
     }
   },
-
   "selector": {
+    "led_rgb_modes": {
+      "options": {
+        "colour": "Światło kolorowe (jedna encja ze sterowaniem kolorem)",
+        "channels": "Osobne kanały (ściemniacz na kanał R/G/B/W)"
+      }
+    },
     "slider_modes": {
       "options": {
         "auto": "Automatycznie",
@@ -297,6 +439,20 @@
         "wind_direction": "Kierunek wiatru",
         "wind_speed": "Prędkość wiatru"
       }
+    }
+  },
+  "issues": {
+    "entities_renamed": {
+      "title": "Zmieniono nazwy encji Grenton",
+      "description": "Nazwy w Grentonie się zmieniły, więc zmieniły się te identyfikatory encji. Automatyzacje, skrypty i pulpity używające starych identyfikatorów trzeba poprawić:\n\n{renames}"
+    }
+  },
+  "exceptions": {
+    "thermostat_direction": {
+      "message": "Grzanie lub chłodzenie wybiera się w Grentonie, nie w Home Assistant."
+    },
+    "thermostat_preset_from_grenton": {
+      "message": "Ten tryb można włączyć tylko w Grentonie."
     }
   }
 }

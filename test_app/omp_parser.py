@@ -36,8 +36,8 @@ _CLU_RE  = re.compile(
 @dataclass
 class OmpCluInfo:
     id: str               # Lua identifier, e.g. "CLU856739"
-    serial_number: str    # decimal, e.g. "221003453"
-    serial_hex: str       # hex form from system.xml, e.g. "0d2c3ebd"
+    serial_number: str    # decimal, e.g. "221000001"
+    serial_hex: str       # hex form from system.xml, e.g. "0a1b2c3d"
     name: str             # display, e.g. "CLU", "GateHTTP"
     ip: str
     port: int = 1234
@@ -48,7 +48,7 @@ class OmpInterface:
     """One mobile interface (entry in nodes/N/data.json)."""
     node_id: str          # the N in nodes/N/data.json
     project_uuid: str     # the `id` field inside the JSON
-    label: str            # e.g. "Z6AGłówny"
+    label: str            # e.g. "MainInterface"
     page_count: int
     widget_count: int
     data: dict[str, Any]  # full JSON (pages + widgets) — same shape as OM API response

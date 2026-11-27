@@ -1,0 +1,34 @@
+# An invented example grammar for the tests (not any real installation's).
+# Objects: Floor_Room_Function[_Rest] or House_Function[_Rest]; features: ..._Value last.
+word: '^(?:[A-Z][A-Za-z0-9]*|\d+)$'
+unnamed: '^x\d{9}_'
+object_patterns:
+  - '^(?P<floor>Ground|Upper)_(?P<room>[^_]+)_(?P<function>[^_]+)(?:_(?P<rest>.+))?$'
+  - '^(?P<floor>House)_(?P<function>[^_]+)(?:_(?P<rest>.+))?$'
+feature_patterns:
+  - '^(?P<floor>Ground|Upper)_(?P<room>[^_]+)(?:_(?P<thing>.+))?_(?P<value>[^_]+)$'
+  - '^(?P<floor>House)(?:_(?P<thing>.+))?_(?P<value>[^_]+)$'
+floors: {Ground: Ground floor, Upper: Upper floor, House: null}
+rooms:
+  Ground: {Kitchen: Kitchen, Hall: Hall}
+  Upper: {Laundry: Laundry room}
+renamed_rooms: {Upper_Wash: Upper_Laundry}
+functions:
+  relay:
+    Light:  {domain: light, label: Light}
+    Socket: {domain: switch, device_class: outlet, label: Socket}
+    Heat:   {domain: switch, label: Heating, hidden: true}
+    Valve:  {domain: valve, device_class: water, label: Valve}
+  dimmer: {Light: {domain: light, label: Light}}
+  input:
+    Switch: {domain: event, device_class: button, label: Switch, state: true}
+    Motion: {domain: binary_sensor, device_class: motion, label: Motion}
+  cover: {Blind: {domain: cover, device_class: blind, label: Blind}}
+  thermostat: {Thermostat: {domain: climate, label: Thermostat}}
+  presence: {Presence: {domain: binary_sensor, device_class: occupancy, label: Presence}}
+  alarm_zone: {Pir: {domain: binary_sensor, device_class: motion, label: Motion sensor}}
+values:
+  Power: {domain: sensor, device_class: power, label: Power}
+  Level: {domain: sensor, label: Level}
+  Mode:  {domain: sensor, label: Mode}
+credential_words: [token, password]

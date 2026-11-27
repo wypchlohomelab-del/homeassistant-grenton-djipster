@@ -55,7 +55,7 @@ class GrentonCluStateVariable:
     
     def __init__(self, name: str, value: GrentonValue | None = None):
         self.name = name
-        self.value = value if value is not None else ""
+        self.value = value
 
 
 @dataclass
@@ -68,7 +68,7 @@ class GrentonCluStateAttribute:
     def __init__(self, object_name: str, name: str, value: GrentonValue | None = None):
         self.object_name = object_name
         self.name = name
-        self.value = value if value is not None else ""
+        self.value = value
     
     @property
     def key(self) -> GrentonCluStateAttributeKey:
@@ -124,15 +124,12 @@ class GrentonCluState:
     
     def _cast_value(self, value: Any) -> GrentonValue:
         """Cast raw string values to appropriate Python types."""
-        # Handle already proper types
-        if isinstance(value, (bool, int, float, str)):
+        if value is None:
+            return None
+        if isinstance(value, (bool, int, float)):
             return value
-        
-        # Convert string representations to proper types
         if isinstance(value, str):
             return self._cast_string_value(value)
-        
-        # Fallback for unexpected types
         return str(value)
     
     def _cast_string_value(self, value: str) -> GrentonValue:

@@ -2,12 +2,13 @@
   "domain": "grenton",
   "name": "Grenton",
   "version": "0.2.0",
-  "codeowners": [
-    "@sszczep"
-  ],
-  "documentation": "https://github.com/sszczep/homeassistant-grenton",
-  "issue_tracker": "https://github.com/sszczep/homeassistant-grenton/issues",
   "requirements": ["pydantic>=2.12.2"],
   "dependencies": [],
-  "config_flow": true
+  "config_flow": true,
+  "iot_class": "local_push",
+  "dhcp": [
+    {"macaddress": "049162*"},
+    {"macaddress": "943CC6*"},
+    {"macaddress": "A848FA*"}
+  ]
 }

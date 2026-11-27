@@ -35,6 +35,8 @@ _MODEL_DISPLAY_NAMES: dict[str, str] = {
     "AIR_CO2_SENSOR": "CO₂ Sensor",
     "AIR_VOC_SENSOR": "VOC Sensor",
     "SOUND_SENSOR": "Sound Sensor",
+    "THERMOSTAT": "Thermostat",
+    "PRESENCE": "Presence Detector",
 }
 
 
@@ -44,13 +46,17 @@ class BaseGrentonDevice(ABC):
     id: str
     entities: list[BaseGrentonEntity]
     name: str | None = field(default=None)
+    via_device_id: str | None = field(default=None)   # device registry id of the parent (HA 2026.8+)
 
     @property
     def device_info(self) -> DeviceInfo:
         """Return Home Assistant device info."""
-        return DeviceInfo(
+        info = DeviceInfo(
             identifiers={("grenton", self.id)},
             name=self.name,
             manufacturer="Grenton",
             model=_MODEL_DISPLAY_NAMES.get(self.type, self.type),
         )
+        if self.via_device_id:
+            info["via_device_id"] = self.via_device_id
+        return info

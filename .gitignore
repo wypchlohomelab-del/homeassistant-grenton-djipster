@@ -1,3 +1,7 @@
+# Local secrets and this installation's hosts
+.env
+CLAUDE.local.md
+
 # Python bytecode
 __pycache__/
 *.py[cod]
@@ -5,3 +9,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+# Local virtualenv
+.venv/
+.pytest_cache/

@@ -1,9 +1,15 @@
 {
   "title": "Grenton Home Assistant",
-
   "config": {
     "step": {
       "user": {
+        "title": "Set Up Grenton Integration",
+        "menu_options": {
+          "omp_upload": "Upload .omp project file",
+          "om_api": "Connect via Object Manager API"
+        }
+      },
+      "omp_upload": {
         "title": "Upload Grenton Project File",
         "description": "Upload your Grenton project file (.omp) exported from Object Manager. The integration will read the encryption keys and CLU addresses, then download the object inventory from each CLU via TFTP.",
         "data": {
@@ -12,25 +18,67 @@
         "data_description": {
           "omp_file": "The .omp file saved by Object Manager (File → Save Project)"
         }
+      },
+      "om_api": {
+        "title": "Connect via Object Manager",
+        "description": "Enter the Object Manager address and the PIN shown in OM's **Send to Mobile Device** dialog. Object Manager must be running on your network.",
+        "data": {
+          "om_host": "Object Manager address",
+          "om_pin": "PIN code"
+        },
+        "data_description": {
+          "om_host": "IP address or hostname, e.g. 192.168.1.100 (port 9998 is used by default)",
+          "om_pin": "The 6-digit token from OM's Send to Mobile Device dialog (spaces are ignored)"
+        }
+      },
+      "select_devices": {
+        "title": "Select Devices",
+        "description": "Found {total_devices} supported device(s) across {total_clus} CLU(s). Select which devices to add to Home Assistant. You can add more later via the integration options.",
+        "data": {
+          "devices": "Devices"
+        }
       }
     },
     "error": {
       "invalid_omp": "The file is not a valid Grenton project file (.omp).",
-      "no_clus": "No CLUs found in the project file. Make sure the .omp file contains at least one CLU.",
+      "no_clus": "No CLUs found. Make sure the project contains at least one CLU.",
+      "no_devices_selected": "Please select at least one device.",
+      "om_auth_failed": "Authentication failed. Check the PIN — it must match the token shown in OM's Send to Mobile Device dialog.",
+      "om_connection_failed": "Could not connect to Object Manager. Make sure OM is running and the address is correct.",
+      "om_data_error": "Object Manager returned unexpected data. Check the Home Assistant logs.",
+      "clu_key_wrong": "The CLU did not respond with the supplied key. Check that the credentials are correct.",
       "unknown": "Unexpected error. Check the Home Assistant logs for details."
     },
     "abort": {
-      "already_configured": "This Grenton project is already configured."
+      "already_configured": "This Grenton CLU is already configured.",
+      "no_devices": "No supported devices found. Make sure your CLUs are reachable via TFTP and the project contains configured devices."
     }
   },
-
   "options": {
     "step": {
+      "init": {
+        "title": "Grenton Options",
+        "menu_options": {
+          "entity_list": "Configure entities",
+          "add_devices": "Add more devices",
+          "led_rgb_mode": "LED RGB/RGBW mapping mode",
+          "device_mapping": "Assign areas and device classes",
+          "suggest_mapping": "Auto-suggest areas from device names"
+        }
+      },
       "entity_list": {
         "title": "Configure Entities",
         "description": "Select an entity to configure its properties.",
         "data": {
           "entity": "Entity"
+        }
+      },
+      "add_devices": {
+        "title": "Add More Devices",
+        "description": "Select additional devices from your Grenton project to add to Home Assistant. The integration will reload after saving.",
+        "data": {
+          "add_all": "Add all remaining devices at once",
+          "devices": "Devices"
         }
       },
       "configure_sensor_class": {
@@ -74,15 +122,74 @@
         "data": {
           "device_class": "Device Class"
         }
+      },
+      "device_mapping": {
+        "title": "Assign Areas and Device Classes",
+        "description": "Select a device to assign it to an area or override its device class.",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "device_mapping_detail": {
+        "title": "Configure {device_name}",
+        "description": "Assign this device to an area. Optionally override the device class for each entity.",
+        "data": {
+          "area": "Area"
+        }
+      },
+      "suggest_template": {
+        "title": "Detected Naming Template — {total_devices} devices",
+        "description": "The table below shows how your device names split into segments (confidence: {confidence}). The last row shows the auto-detected role for each position. Adjust the dropdowns below if any role is wrong, then submit.\n\n{examples}\n\n**Module type overrides** — set how ambiguous hardware types should be treated (e.g. DOUT relay outputs that are lights, not switches):",
+        "data": {
+          "separator": "Separator style",
+          "seg_0": "Segment 1 role",
+          "seg_1": "Segment 2 role",
+          "seg_2": "Segment 3 role",
+          "seg_3": "Segment 4 role",
+          "seg_4": "Segment 5 role",
+          "seg_5": "Segment 6 role",
+          "mto_DOUT": "DOUT relay output → treat as",
+          "mto_DIN": "DIN digital input → treat as",
+          "mto_SEN": "SEN analog sensor → treat as",
+          "mto_PRE": "PRE presence detector → treat as"
+        }
+      },
+      "custom_keywords": {
+        "title": "Map Unrecognised Name Segments",
+        "description": "Found {unknown_count} unrecognised segment(s) across {total_devices} devices: {keyword_list}.\n\nFor each keyword: select an **area** (type a new name to create it in HA) **or** choose a **device type**. Leave both blank to skip.",
+        "data": {}
+      },
+      "suggestions_review": {
+        "title": "Review Suggestions — {total_count} devices",
+        "description": "**{area_count}** area assignments, **{class_count}** device-class overrides, **{unrecognised_count}** unrecognised.\n\nPreview (first matches shown — submit to apply all):\n\n{preview}\n\nExisting assignments will not be overwritten."
+      },
+      "led_rgb_mode": {
+        "title": "LED RGB/RGBW Mapping Mode",
+        "description": "Select the LED device to configure.",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "led_rgb_mode_set": {
+        "title": "LED Mapping Mode",
+        "description": "Choose how this LED device appears in Home Assistant. **Colour light** creates a single light with colour control. **Separate channels** creates one independent dimmer per channel.",
+        "data": {
+          "mode": "Mode"
+        }
       }
+    },
+    "error": {
+      "select_at_least_one": "Please select at least one device."
     },
     "abort": {
       "no_configurable_entities": "No configurable entities found.",
       "entity_not_found": "Selected entity not found.",
-      "entity_not_configurable": "This entity cannot be configured."
+      "entity_not_configurable": "This entity cannot be configured.",
+      "all_devices_added": "All available supported devices have already been added.",
+      "no_led_devices": "No LED RGB or RGBW devices are currently active. Add them first via 'Add more devices'.",
+      "no_devices_to_map": "No devices available to map."
     }
   },
-
   "device": {
     "on_off": {
       "name": "On/Off Switch"
@@ -124,7 +231,6 @@
       "name": "Camera"
     }
   },
-
   "entity": {
     "sensor": {
       "roller_shutter_state": {
@@ -136,10 +242,46 @@
           "unknown": "unknown"
         }
       }
+    },
+    "event": {
+      "button": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "click": "Click",
+              "double_click": "Double click",
+              "short_press": "Short press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      }
+    },
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "schedule": "Schedule",
+              "manual": "Manual",
+              "holiday": "Holiday",
+              "heat_up": "Heat-up"
+            }
+          },
+          "manual_target": {
+            "name": "Manual target"
+          }
+        }
+      }
     }
   },
-
   "selector": {
+    "led_rgb_modes": {
+      "options": {
+        "colour": "Colour light (single entity with colour control)",
+        "channels": "Separate channels (one dimmer per R/G/B/W channel)"
+      }
+    },
     "slider_modes": {
       "options": {
         "auto": "Auto",
@@ -297,6 +439,20 @@
         "wind_direction": "Wind direction",
         "wind_speed": "Wind speed"
       }
+    }
+  },
+  "issues": {
+    "entities_renamed": {
+      "title": "Grenton entities renamed",
+      "description": "Grenton names changed, so these entity IDs changed with them. Automations, scripts and dashboards that use the old IDs need updating:\n\n{renames}"
+    }
+  },
+  "exceptions": {
+    "thermostat_direction": {
+      "message": "Heating or cooling is chosen in Grenton, not in Home Assistant."
+    },
+    "thermostat_preset_from_grenton": {
+      "message": "This mode can only be started in Grenton."
     }
   }
 }

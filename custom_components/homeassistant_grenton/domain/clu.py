@@ -9,6 +9,8 @@ class GrentonClu:
     name: str
     ip: str
     port: int
+    key: str = ""
+    iv: str = ""
 
     @staticmethod
     def from_dto(dto: GrentonCluDto) -> "GrentonClu":

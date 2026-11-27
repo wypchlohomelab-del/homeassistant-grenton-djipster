@@ -78,7 +78,7 @@ SESSION = Session()
 # ── Request / response models ─────────────────────────────────────────────────
 
 class ConnectReq(BaseModel):
-    om_url: str           # e.g., http://192.168.5.193:9998
+    om_url: str           # e.g., http://192.168.1.50:9998
     pin: str              # token from OM "Send to Mobile" dialog
 
 
@@ -90,7 +90,7 @@ class SubscribeReq(BaseModel):
 
 class ExecuteReq(BaseModel):
     clu_id: str
-    object_name: str      # Lua name, e.g. "DOU8306"
+    object_name: str      # Lua name, e.g. "DOU2001"
     method: str           # method index ("0", "1", ...)
     value: str            # value as string (CLU expects string; cast on its side)
     call_type: str = "execute"   # "execute" → obj:execute(idx,"val"); "set" → obj:set(idx,"val")
@@ -437,7 +437,7 @@ def _key_to_dict(key: Any, value: Any) -> dict[str, Any]:
 
 @app.post("/api/execute")
 async def execute(req: ExecuteReq):
-    """Execute a method on a CLU object (e.g. DOU8306:execute(0,"1") → switch on)."""
+    """Execute a method on a CLU object (e.g. DOU2001:execute(0,"1") → switch on)."""
     _ensure_connected()
     sub = await _ensure_clu_api(req.clu_id)
 

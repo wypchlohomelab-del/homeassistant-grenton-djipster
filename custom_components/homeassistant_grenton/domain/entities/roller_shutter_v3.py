@@ -46,16 +46,16 @@ class GrentonEntityRollerShutterV3(BaseGrentonEntity, CoverEntity): # pyright: i
     @property
     def current_cover_position(self) -> int | None:  # pyright: ignore[reportIncompatibleVariableOverride]
         value = self.coordinator.get_value_for_component(self.cover_position)
-        if value is None:
+        if value is None or value == "":
             return None
         return int(value)
-    
+
     @property
     def current_cover_tilt_position(self) -> int | None:  # pyright: ignore[reportIncompatibleVariableOverride]
         if not self.cover_tilt_position:
             return None
         value = self.coordinator.get_value_for_component(self.cover_tilt_position)
-        if value is None:
+        if value is None or value == "":
             return None
         value = map_range((0, 90), (0, 100), int(value))
         return int(100 - value)
@@ -63,6 +63,8 @@ class GrentonEntityRollerShutterV3(BaseGrentonEntity, CoverEntity): # pyright: i
     @property
     def is_closed(self) -> bool | None:  # pyright: ignore[reportIncompatibleVariableOverride]
         value = self.coordinator.get_value_for_component(self.cover_position)
+        if value is None or value == "":
+            return None
         return value == 0
     
     @property

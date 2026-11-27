@@ -36,12 +36,16 @@ class GrentonEntityBistableSwitch(BaseGrentonEntity, SwitchEntity): # pyright: i
         coordinator.register_component_state(state_object)
 
     @property
+    def extra_state_attributes(self) -> dict:
+        return {"_raw_clu_value": repr(self.coordinator.get_value_for_component(self.state_object))}
+
+    @property
     def is_on(self) -> bool | None: # pyright: ignore[reportIncompatibleVariableOverride]
         """Return the state of the switch."""
         value = self.coordinator.get_value_for_component(self.state_object)
         if value is None:
             return None
-        return value == "ON" or value == True
+        return bool(value)
 
     async def async_turn_on(self, **kwargs: Any):
         """Turn the switch on."""

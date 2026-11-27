@@ -1,13 +1,13 @@
 """Parser for Grenton CLU om.lua files.
 
 om.lua is deployed to each CLU by Object Manager and contains the full
-object inventory with the mapping between internal Lua names (e.g. DOU8306)
-and human-readable project names (e.g. Pietro_Pralnia_Gniazda_Zelazko).
+object inventory with the mapping between internal Lua names (e.g. DOU2001)
+and human-readable project names (e.g. Ground_Laundry_Socket_Iron).
 
 The mapping is encoded in structured comments immediately after each object
 definition:
-    DOU8306 = OBJECT:new(4, mm_330005854, 0, "DOU8306")
-    -- NAME_IO Pietro_Pralnia_Gniazda_Zelazko=DOU8306
+    DOU2001 = OBJECT:new(4, mm_330000001, 0, "DOU2001")
+    -- NAME_IO Ground_Laundry_Socket_Iron=DOU2001
 
 Comment prefixes:
     NAME_CLU        CLU and GATE devices
@@ -25,7 +25,7 @@ _NAME_PATTERN = re.compile(
     r"--\s*NAME_(?P<kind>CLU|PERIPHERY|IO)\s+(?P<project>[^=\s]+)=(?P<lua>[^\s]+)"
 )
 _OBJECT_DEF_PATTERN = re.compile(
-    r"^(?P<lua>\w+)\s*=\s*OBJECT:new\((?P<type_id>\d+)"
+    r"^(?P<lua>\w+)\s*=\s*OBJECT:new\((?P<type_id>\d+)(?:,\s*mm_(?P<module>\d+))?"
 )
 _USER_VAR_PATTERN = re.compile(
     r"^(?P<lua>\w+)\s*=\s*.+--\s*(?P<dtype>number|string|boolean)"
@@ -106,6 +106,7 @@ class OmObject:
     project_name: str
     kind: OmObjectKind
     type_id: int | None = None
+    module: str | None = None    # serial of the I/O module ("330000001" from mm_330000001)
 
     @property
     def type_name(self) -> str:
@@ -121,7 +122,7 @@ def parse_om_lua(content: str) -> dict[str, OmObject]:
         content: Raw text content of om.lua
 
     Returns:
-        Dict keyed by Lua internal name (e.g. "DOU8306") mapping to OmObject
+        Dict keyed by Lua internal name (e.g. "DOU2001") mapping to OmObject
         with project name, kind, and type id.
     """
     result: dict[str, OmObject] = {}
@@ -129,10 +130,13 @@ def parse_om_lua(content: str) -> dict[str, OmObject]:
 
     # Pass 1: collect type_id for each lua name from OBJECT:new() calls
     type_ids: dict[str, int] = {}
+    modules: dict[str, str] = {}
     for line in lines:
         m = _OBJECT_DEF_PATTERN.match(line.strip())
         if m:
             type_ids[m.group("lua")] = int(m.group("type_id"))
+            if m.group("module"):
+                modules[m.group("lua")] = m.group("module")
 
     # Pass 2: collect NAME_ comment mappings
     for line in lines:
@@ -146,6 +150,7 @@ def parse_om_lua(content: str) -> dict[str, OmObject]:
                 project_name=project_name,
                 kind=kind,
                 type_id=type_ids.get(lua_name),
+                module=modules.get(lua_name),
             )
             result[lua_name] = obj
 
@@ -191,7 +196,7 @@ def parse_om_lua_omp(zip_bytes: bytes) -> dict[str, dict[str, OmObject]]:
         zip_bytes: Raw bytes of the .omp project ZIP file
 
     Returns:
-        Dict keyed by CLU serial string (e.g. "221003453") mapping to the
+        Dict keyed by CLU serial string (e.g. "221000001") mapping to the
         lua_name -> OmObject dict for that CLU.
     """
     import io

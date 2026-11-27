@@ -36,10 +36,15 @@ class GrentonCoordinator(DataUpdateCoordinator):
         
         # Map CLU IDs to their API instances
         self._apis: dict[str, GrentonCluApi] = {}
-        
-        # Initialize API instances for each CLU
+
+        # Use per-CLU key when available; fall back to the shared encryption
         for clu in clus:
-            self._apis[clu.id] = GrentonCluApi(clu, encryption)
+            clu_enc = (
+                GrentonEncryption(key=clu.key, iv=clu.iv)
+                if clu.key and clu.iv
+                else encryption
+            )
+            self._apis[clu.id] = GrentonCluApi(clu, clu_enc)
 
     async def _async_update_data(self): # type: ignore
         return self.state

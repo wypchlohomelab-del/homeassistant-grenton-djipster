@@ -82,19 +82,25 @@ class GrentonCluApi:
         if not keys:
             _LOGGER.debug("[%s] No state keys to register", self.clu.id)
             return None
-        
+
         if not self.protocol:
             _LOGGER.warning("[%s] No protocol available for registration", self.clu.id)
             return None
-        
+
         request = GrentonCluApiClientRegisterRequest(keys, self.subscription_id)
+        _LOGGER.warning("[%s] [TRACE] clientRegister payload: %s", self.clu.id, request.raw)
         wire_message = await self.protocol.send_request(request)
-        
+
         if wire_message is None:
+            _LOGGER.warning("[%s] [TRACE] clientRegister got no response (timeout)", self.clu.id)
             return None
-        
+
+        _LOGGER.warning("[%s] [TRACE] clientRegister raw response: %s", self.clu.id, wire_message)
+
         try:
             response = GrentonCluApiClientRegisterResponse(wire_message)
+            _LOGGER.warning("[%s] [TRACE] clientRegister parsed values (%d keys → %d values): %s",
+                            self.clu.id, len(keys), len(response.values), response.values)
             return response.values
         except ValueError as e:
             _LOGGER.error("[%s] Failed to parse register response: %s", self.clu.id, e)
@@ -107,10 +113,9 @@ class GrentonCluApi:
             return False
 
         request = GrentonCluApiActionRequest.from_action(action)
-        _LOGGER.debug("[%s] Executing: %s", self.clu.id, request.raw)
+        _LOGGER.warning("[%s] [TRACE] execute payload: %s", self.clu.id, request.raw)
         wire_message = await self.protocol.send_request(request)
-        if wire_message is not None:
-            _LOGGER.debug("[%s] Execute response: %s", self.clu.id, wire_message)
+        _LOGGER.warning("[%s] [TRACE] execute response: %s", self.clu.id, wire_message)
         return wire_message is not None
 
     async def execute_action_raw(self, action: GrentonAction) -> str | None:
@@ -146,18 +151,17 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
         """Handle incoming UDP data from the CLU."""
         decrypted = self.api.cipher.decrypt(data)
         if decrypted is None:
-            _LOGGER.warning("[%s] Failed to decrypt message: %s", 
-                          self.api.clu.name, data.hex())
+            _LOGGER.warning("[%s] Failed to decrypt message: %s",
+                            self.api.clu.name, data.hex())
             return
-        
+
         try:
             plaintext = decrypted.decode().strip()
-            _LOGGER.debug("Received plaintext message: %s", plaintext)
-            
+            _LOGGER.warning("[%s] [TRACE] incoming plaintext: %s", self.api.clu.name, plaintext)
 
         except Exception:
-            _LOGGER.warning("[%s] Failed to decode decrypted message: %s", 
-                          self.api.clu.name, decrypted.hex())
+            _LOGGER.warning("[%s] Failed to decode decrypted message: %s",
+                            self.api.clu.name, decrypted.hex())
             return
         
         # Check if it's a valid response
@@ -192,6 +196,8 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
                     if self.subscription_callback:
                         try:
                             notification = GrentonCluApiClientReportNotification(wire_message)
+                            _LOGGER.warning("[%s] [TRACE] clientReport notification values: %s",
+                                            self.api.clu.name, notification.values)
                             await self.subscription_callback(notification.values)
                         except ValueError as e:
                             _LOGGER.error("[%s] Failed to parse client report: %s", self.api.clu.name, e)
