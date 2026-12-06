@@ -70,7 +70,8 @@ def _make_switch(
     clu_id: str, lua: str, name: str, dev_id: str,
     coordinator: GrentonCoordinator,
 ) -> GrentonDeviceOnOff:
-    # DOUT: execute(0, "1"|"0") = SetValue
+    # DOUT: on/off is SetValue set(0, 1|0), which is idempotent. execute(0, …) is Switch(Time): it
+    # toggles, so "on" turned an on relay off (recorded on the dev CLU, smarthome #45).
     device = GrentonDeviceOnOff(type="DOUT", id=dev_id, entities=[], name=name)
     entity = GrentonEntityBistableSwitch(
         coordinator=coordinator,
@@ -78,8 +79,8 @@ def _make_switch(
         label=None,
         unit=GrentonUnit.UNKNOWN,
         state_object=_attr(clu_id, lua, "0"),
-        action_on=_exec(clu_id, lua, "0", "1"),
-        action_off=_exec(clu_id, lua, "0", "0"),
+        action_on=_set(clu_id, lua, "0", "1"),
+        action_off=_set(clu_id, lua, "0", "0"),
         device_info=device.device_info,
     )
     device.entities = [entity]
@@ -90,15 +91,15 @@ def _make_light_switch(
     clu_id: str, lua: str, name: str, dev_id: str,
     coordinator: GrentonCoordinator,
 ) -> GrentonDeviceOnOff:
-    # DOUT treated as a light: same wiring as switch (execute(0,"1"|"0")) but LightEntity
+    # DOUT treated as a light: same wiring as switch (set(0, 1|0)) but LightEntity
     device = GrentonDeviceOnOff(type="DOUT", id=dev_id, entities=[], name=name)
     entity = GrentonEntityLightOnOff(
         coordinator=coordinator,
         id=f"{dev_id}_0",
         label=None,
         state_object=_attr(clu_id, lua, "0"),
-        action_on=_exec(clu_id, lua, "0", "1"),
-        action_off=_exec(clu_id, lua, "0", "0"),
+        action_on=_set(clu_id, lua, "0", "1"),
+        action_off=_set(clu_id, lua, "0", "0"),
         device_info=device.device_info,
     )
     device.entities = [entity]
@@ -109,15 +110,15 @@ def _make_valve(
     clu_id: str, lua: str, name: str, dev_id: str,
     coordinator: GrentonCoordinator,
 ) -> GrentonDeviceOnOff:
-    # DOUT driving a valve (irrigation section, water valve): execute(0,"1"|"0") opens/closes
+    # DOUT driving a valve (irrigation section, water valve): set(0, 1|0) opens/closes
     device = GrentonDeviceOnOff(type="DOUT", id=dev_id, entities=[], name=name)
     entity = GrentonEntityValve(
         coordinator=coordinator,
         id=f"{dev_id}_0",
         label=None,
         state_object=_attr(clu_id, lua, "0"),
-        action_open=_exec(clu_id, lua, "0", "1"),
-        action_close=_exec(clu_id, lua, "0", "0"),
+        action_open=_set(clu_id, lua, "0", "1"),
+        action_close=_set(clu_id, lua, "0", "0"),
         device_info=device.device_info,
     )
     device.entities = [entity]
