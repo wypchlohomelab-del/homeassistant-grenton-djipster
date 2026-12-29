@@ -13,6 +13,8 @@ from ..utils.ranges import map_range
 class GrentonEntityRollerShutterV3(BaseGrentonEntity, CoverEntity): # pyright: ignore[reportIncompatibleVariableOverride]
     """Roller shutter entity."""
 
+    _attr_device_class = CoverDeviceClass.SHUTTER   # the grammar's class replaces it
+
     def __init__(
         self,
         coordinator: GrentonCoordinator,
@@ -115,10 +117,6 @@ class GrentonEntityRollerShutterV3(BaseGrentonEntity, CoverEntity): # pyright: i
     async def async_stop_cover_tilt(self, **kwargs: Any) -> None: # pyright: ignore[reportIncompatibleVariableOverride]
         if self.stop:
             await self.coordinator.execute_action(self.stop)
-
-    @property
-    def device_class(self) -> CoverDeviceClass:  # pyright: ignore[reportIncompatibleVariableOverride]
-        return CoverDeviceClass.SHUTTER
 
     @property
     def supported_features(self) -> CoverEntityFeature:  # pyright: ignore[reportIncompatibleVariableOverride]

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -110,14 +111,18 @@ def _factory(type_id: int | None, role: N.Role, g: N.Grammar | None = None):
         return lambda c, l, n, i, co: M._make_din_event(c, l, n, i, co, state_label=label)
     if type_id == 18 and d == "climate":
         return lambda c, l, n, i, co: M._make_thermostat(c, l, n, i, co, inverted_output=role.inverted_output)
-    if type_id in M._SENSOR_TYPE_NAMES and d == "sensor":
+    # "device": a sensor built into a panel or a multisensor
+    if type_id in M._SENSOR_TYPE_NAMES and (d == "sensor" or d == "device" and type_id in N.SENSOR_PARTS):
         return lambda c, l, n, i, co: M._make_sensor(c, l, n, i, type_id, co)
     return None
 
 
 def build(objects: dict[str, dict], g: N.Grammar, coordinator) -> Plan:
     """Map every object the grammar exposes, with grammar names and device classes."""
+    from .mappers import device_from_om as M
+
     plan = Plan()
+    by_name = {o.get("project_name"): (clu_id, lua) for clu_id, objs in objects.items() for lua, o in objs.items()}
     for clu_id, objs in objects.items():
         for lua, o in objs.items():
             if o.get("kind") not in ("IO", "PERIPHERY"):   # GATE objects: #50
@@ -127,22 +132,37 @@ def build(objects: dict[str, dict], g: N.Grammar, coordinator) -> Plan:
             if r.status != "exposed":
                 continue
             make = _factory(o.get("type_id"), r.role, g)
+            gate = g.gates.get(name) if o.get("type_id") == 4 and r.role.domain == "cover" else None
+            if gate is not None:
+                contact = by_name.get(gate.state)
+                if contact is None:
+                    _LOGGER.warning("%s: its contact %s is not in the project; the gate is not shown", name, gate.state)
+                else:
+                    make = partial(M._make_gate, gate=gate, state=contact)
             if make is None:
-                plan.skipped.append(f"{name} ({r.role.domain})")   # e.g. a relay as a cover (gate)
+                plan.skipped.append(f"{name} ({r.role.domain})")   # e.g. a gate's relay without `gates`
                 continue
             dev_id = f"{clu_id}_{lua}"
             device = make(clu_id, lua, name, dev_id, coordinator)
-            device.name = N.device_name(r)
+            part = N.SENSOR_PARTS.get(o.get("type_id")) if r.role.domain in ("sensor", "device") else None
+            device.name = N.device_name(
+                r, g.labels.get(part[0], part[0]) if part and r.role.domain == "device" else None)
             plan.parents[dev_id] = (clu_id, o.get("module"))
             for i, e in enumerate(device.entities):
                 e._grenton_object_id = N.object_id(name, None if i == 0 else e.unique_id.rsplit("_", 1)[-1])
                 if r.role.hidden:
                     e._attr_entity_registry_visible_default = False
-                if r.role.device_class and _domain_of(e) == r.role.domain:
+                if part and _domain_of(e) == "sensor":
+                    if part[1]:
+                        e._config.setdefault("device_class", part[1])
+                    if part[2]:
+                        e._config.setdefault("unit_of_measurement", part[2])
+                device_class = gate and gate.device_class or r.role.device_class
+                if device_class and _domain_of(e) == r.role.domain:
                     if hasattr(e, "_config") and isinstance(e._config, dict) and not e._config.get("device_class"):
-                        e._config["device_class"] = r.role.device_class
+                        e._config["device_class"] = device_class
                     else:
-                        e._attr_device_class = r.role.device_class
+                        e._attr_device_class = device_class
             plan.devices.append(device)
             plan.results[dev_id] = r
     return plan

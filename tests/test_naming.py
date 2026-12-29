@@ -93,6 +93,12 @@ def test_device_name_has_no_room(name, type_id, expected):
     assert N.device_name(N.classify(name, type_id, G)) == expected
 
 
+def test_sensor_part_replaces_the_made_up_rest():
+    r = N.classify("Ground_Kitchen_Light_Island", 4, G)
+    assert N.device_name(r, "temperature") == "Light temperature"
+    assert N.SENSOR_PARTS[41][1:] == ("carbon_dioxide", "ppm")
+
+
 def test_object_id():
     assert N.object_id("Ground_Kitchen_Light_Island") == "ground_kitchen_light_island"
     assert N.object_id("Ground_Hall_Switch", "battery") == "ground_hall_switch_battery"
@@ -111,3 +117,12 @@ def test_engine_has_no_installation_words():
     src = (N.__file__ and open(N.__file__, encoding="utf-8").read())
     for word in ("Parter", "Pietro", "Kuchnia", "Osw", "Gniazda"):
         assert word not in src
+
+
+def test_gates():
+    base = {"object_patterns": ["^(?P<function>.+)$"], "functions": {"relay": {}}}
+    assert N.Grammar.from_dict(base).gates == {}
+    g = N.Grammar.from_dict({**base, "gates": {"Outside_Gate": {"open": "Gate_Open", "close": "Gate_Close", "state": "Outside_Contact", "closed": 0}}})
+    assert g.gates["Outside_Gate"] == N.Gate("Gate_Open", "Gate_Close", "Outside_Contact", 0, None)
+    with pytest.raises(TypeError):     # a misspelt or missing key must stop setup, not guess
+        N.Grammar.from_dict({**base, "gates": {"Outside_Gate": {"open": "Gate_Open"}}})

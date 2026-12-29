@@ -23,6 +23,7 @@ from ..domain.entities.binary_sensor import GrentonEntityBinarySensor
 from ..domain.entities.button_event import GrentonEntityButtonEvent
 from ..domain.entities.bistable_switch import GrentonEntityBistableSwitch
 from ..domain.entities.dimmer import GrentonEntityDimmer
+from ..domain.entities.gate import GrentonEntityGate
 from ..domain.entities.light_onoff import GrentonEntityLightOnOff
 from ..domain.entities.light_channel import GrentonEntityLightChannel
 from ..domain.entities.light_rgb import GrentonEntityLightRgb, GrentonEntityLightRgbw
@@ -32,7 +33,7 @@ from ..domain.entities.thermostat import GrentonEntityThermostat
 from ..domain.entities.valve import GrentonEntityValve
 from ..domain.entities.value import GrentonEntityValue
 from ..domain.state_object import GrentonAttributeValueObject
-from ..domain.action import GrentonActionAttribute, GrentonActionMethod
+from ..domain.action import GrentonActionAttribute, GrentonActionMethod, GrentonActionScript
 from ..domain.enums import GrentonActionEventType, GrentonUnit
 
 
@@ -119,6 +120,29 @@ def _make_valve(
         state_object=_attr(clu_id, lua, "0"),
         action_open=_set(clu_id, lua, "0", "1"),
         action_close=_set(clu_id, lua, "0", "0"),
+        device_info=device.device_info,
+    )
+    device.entities = [entity]
+    return device
+
+
+def _make_gate(
+    clu_id: str, lua: str, name: str, dev_id: str,
+    coordinator: GrentonCoordinator, gate, state: tuple[str, str],
+) -> GrentonDeviceOnOff:
+    # DOUT that gives a gate its impulse: open and close are scripts on the same CLU, called the
+    # way Object Manager's own code does, and the state is Value(0) of a contact on any CLU.
+    script = lambda s: GrentonActionScript(
+        clu_id=clu_id, object_name=s, event=GrentonActionEventType.CLICK, value="nil")
+    device = GrentonDeviceOnOff(type="DOUT", id=dev_id, entities=[], name=name)
+    entity = GrentonEntityGate(
+        coordinator=coordinator,
+        id=f"{dev_id}_0",
+        label=None,
+        state_object=_attr(state[0], state[1], "0"),
+        closed_value=gate.closed,
+        action_open=script(gate.open),
+        action_close=script(gate.close),
         device_info=device.device_info,
     )
     device.entities = [entity]

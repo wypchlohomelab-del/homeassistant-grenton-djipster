@@ -19,8 +19,11 @@ its own in a grammar file (YAML or a dict with the same keys), and this engine a
   valves), so heating is ControlDirection 1 and HA offers no "off" (see thermostat_logic.py). The family of a Grenton type is fixed here (`FAMILY`); objects of types without a
   family (timers, HTTP objects...) are internal: their floor and room are still checked.
 - `values`: user feature value word -> role.
+- `gates`: relay name -> open and close scripts, the contact with the state, and its value when closed;
+  a relay whose function is a cover is shown only if it is listed here.
 - `credential_words`: a feature whose name contains one of these is never exposed.
-- `labels`: words the integration needs in the house's language, e.g. `module` for the name of
+- `labels`: words the integration needs in the house's language, e.g. `temperature`, `co2` for a
+  panel's or multisensor's sensors (`SENSOR_PARTS`) and `module` for the name of
   an I/O module's device ("Module 330000001" by default).
 
 A grammar without object patterns or functions is refused (ValueError): it would expose
@@ -47,6 +50,14 @@ FAMILY: dict[int, str] = {
 }
 
 
+# Sensor type id -> (label key of a grammar's `labels`, HA device class, unit). VOC is an index.
+SENSOR_PARTS: dict[int, tuple[str, str | None, str | None]] = {
+    20: ("temperature", "temperature", "°C"), 22: ("humidity", "humidity", "%"),
+    34: ("pressure", "atmospheric_pressure", "hPa"), 42: ("illuminance", "illuminance", "lx"),
+    41: ("co2", "carbon_dioxide", "ppm"), 36: ("voc", None, None), 37: ("sound", None, None),
+}
+
+
 @dataclass(frozen=True)
 class Role:
     domain: str                    # HA platform, or "device" for a part of a multi-part device
@@ -55,6 +66,16 @@ class Role:
     hidden: bool = False           # created hidden and not exposed to Assist
     state: bool = False            # inputs shown as events: also a binary_sensor with the 0/1 value
     inverted_output: bool = False  # thermostats: actuators open at output 0
+
+
+@dataclass
+class Gate:
+    """How a relay that gives a gate its impulse is operated (`gates` in the grammar)."""
+    open: str                      # script that opens it, on the relay's CLU
+    close: str                     # script that closes it
+    state: str                     # Grenton name of the contact, on any CLU
+    closed: int = 1                # the contact's value while the gate is closed
+    device_class: str | None = None
 
 
 @dataclass
@@ -70,6 +91,7 @@ class Grammar:
     values: dict[str, Role] = field(default_factory=dict)
     credential_words: tuple[str, ...] = ()
     labels: dict[str, str] = field(default_factory=dict)
+    gates: dict[str, Gate] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Grammar":
@@ -92,6 +114,7 @@ class Grammar:
             values={w: role(r) for w, r in (d.get("values") or {}).items()},
             credential_words=tuple(w.lower() for w in d.get("credential_words") or ()),
             labels=dict(d.get("labels") or {}),
+            gates={n: Gate(**x) for n, x in (d.get("gates") or {}).items()},
         )
 
     @classmethod
@@ -215,11 +238,15 @@ def humanize(words: tuple[str, ...] | list[str]) -> str:
     return " ".join(out)
 
 
-def device_name(r: Result) -> str:
+def device_name(r: Result, part: str | None = None) -> str:
     """HA device name: the function's label and the rest of the name, never the room.
 
-    Ground_Kitchen_Light_Island -> "Light island" (the label comes from the grammar)."""
+    Ground_Kitchen_Light_Island -> "Light island" (the label comes from the grammar).
+    `part` names one sensor of a panel or multisensor and replaces the rest of the name, which
+    Object Manager made up (Ground_Hall_Panel_PANELSENSTEMP_01 -> "Panel temperature")."""
     label = r.role.label if r.role and r.role.label else (r.function or r.name)
+    if part is not None:
+        return f"{label} {part}"
     rest = humanize(r.rest)
     return f"{label} {rest}" if rest else label
 
