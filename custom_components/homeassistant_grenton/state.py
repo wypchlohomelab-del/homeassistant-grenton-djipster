@@ -144,19 +144,13 @@ class GrentonCluState:
         """Get the order for subscription registration."""
         return self._subscription_order
     
-    def update_state(self, values: list[GrentonValue]) -> None:
-        """Update state with report values.
-        
-        Args:
-            values: List of values in subscription order
-        """
-        keys = self.get_subscription_order()
-        
-        for key, value in zip(keys, values):
+    def update_state(self, values: dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]) -> None:
+        """Update state with report values by key; a report covers only its part of the keys."""
+        for key, value in values.items():
             if isinstance(key, GrentonCluStateVariableKey):
-                self.variables[key].value = value
+                self.set_variable(key, value)
             else:
-                self.attributes[key].value = value
+                self.set_attribute(key, value)
 
 
 @dataclass

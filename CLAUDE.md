@@ -45,7 +45,7 @@ Offline tests cover the pure modules (no Home Assistant installed); mapper and e
 HA and don't exist yet. Use Python 3.14, the version ha-dev's Core runs:
 
 ```bash
-py -3.14 -m venv .venv && .venv/Scripts/python.exe -m pip install pytest
+py -3.14 -m venv .venv && .venv/Scripts/python.exe -m pip install pytest "pydantic>=2.12.2" cryptography
 .venv/Scripts/python.exe -m pytest -q tests
 ```
 

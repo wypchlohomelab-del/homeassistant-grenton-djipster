@@ -153,11 +153,11 @@ async def _ensure_clu_api(clu_id: str) -> CluSubscription:
     SESSION.subs[clu_id] = sub
 
     # Wire the clientReport notifications to our WebSocket broadcast.
-    async def _on_report(values: list[Any]) -> None:
-        sub.last_values = values
+    async def _on_report(values: dict[Any, Any]) -> None:
+        sub.last_values = list(values.values())
         # Pair values with their keys for the frontend.
         pairs = []
-        for key, val in zip(sub.keys, values):
+        for key, val in values.items():
             if isinstance(key, GrentonCluStateVariableKey):
                 pairs.append({"kind": "variable", "name": key.name, "value": val})
             else:
@@ -409,16 +409,16 @@ async def subscribe(req: SubscribeReq):
     sub = await _ensure_clu_api(req.clu_id)
     sub.keys = keys
     values = await sub.api.register_component_states(keys)
-    if values is None:
+    if not values:
         raise HTTPException(502, "clientRegister returned no values")
-    sub.last_values = values
+    sub.last_values = list(values.values())
 
     # Echo initial values back through WS so UI shows current state immediately.
     await _broadcast({
         "type": "state",
         "clu_id": req.clu_id,
         "values": [
-            _key_to_dict(k, v) for k, v in zip(keys, values)
+            _key_to_dict(k, v) for k, v in values.items()
         ],
     })
     return {"clu_id": req.clu_id, "registered": len(keys)}

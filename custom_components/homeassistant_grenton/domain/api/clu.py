@@ -9,6 +9,7 @@ from ..encryption import GrentonEncryption
 from ..action import GrentonAction
 from ...state import GrentonCluStateVariableKey, GrentonCluStateAttributeKey, GrentonValue
 from ..cipher import GrentonCipher
+from .clu_messages.client_register import split_keys
 from .clu_messages import (
     GrentonCluApiMessageParser,
     GrentonCluApiPingRequest,
@@ -31,7 +32,7 @@ class GrentonCluApi:
         self.transport: Optional[asyncio.DatagramTransport] = None
         self.protocol: Optional[GrentonCluApiProtocol] = None
         self.keep_alive_id = secrets.token_hex(4)
-        self.subscription_id = secrets.token_hex(4)
+        self._parts: dict[int, list[GrentonCluStateVariableKey | GrentonCluStateAttributeKey]] = {}
         
     async def connect(self) -> bool:
         """Establish UDP connection to the CLU."""
@@ -77,35 +78,36 @@ class GrentonCluApi:
         
         return True
     
-    async def register_component_states(self, keys: list[GrentonCluStateVariableKey | GrentonCluStateAttributeKey]) -> list[GrentonValue] | None:
-        """Register component state keys with the CLU."""
-        if not keys:
-            _LOGGER.debug("[%s] No state keys to register", self.clu.id)
-            return None
-
+    async def register_component_states(
+        self, keys: list[GrentonCluStateVariableKey | GrentonCluStateAttributeKey],
+    ) -> dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]:
+        """Register component state keys with the CLU, in parts that each fit in one datagram, and
+        return the current values the CLU answered with. A part without an answer is left out."""
         if not self.protocol:
             _LOGGER.warning("[%s] No protocol available for registration", self.clu.id)
-            return None
+            return {}
 
-        request = GrentonCluApiClientRegisterRequest(keys, self.subscription_id)
-        _LOGGER.warning("[%s] [TRACE] clientRegister payload: %s", self.clu.id, request.raw)
-        wire_message = await self.protocol.send_request(request)
+        # Kept before sending: a report can come as soon as a part is registered.
+        self._parts = dict(enumerate(split_keys(keys), 1))
+        current: dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue] = {}
+        for client_id, part in self._parts.items():
+            wire_message = await self.protocol.send_request(GrentonCluApiClientRegisterRequest(part, client_id=client_id))
+            if wire_message is None:
+                _LOGGER.warning("[%s] clientRegister part %d of %d (%d keys) got no response",
+                                self.clu.id, client_id, len(self._parts), len(part))
+                continue
+            try:
+                current.update(zip(part, GrentonCluApiClientRegisterResponse(wire_message).values))
+            except ValueError as e:
+                _LOGGER.error("[%s] Failed to parse register response: %s", self.clu.id, e)
+        return current
 
-        if wire_message is None:
-            _LOGGER.warning("[%s] [TRACE] clientRegister got no response (timeout)", self.clu.id)
-            return None
+    def report_values(
+        self, notification: GrentonCluApiClientReportNotification,
+    ) -> dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]:
+        """A pushed report's values by key: its id says which registered part it is for."""
+        return dict(zip(self._parts.get(notification.client_id or 0, []), notification.values))
 
-        _LOGGER.warning("[%s] [TRACE] clientRegister raw response: %s", self.clu.id, wire_message)
-
-        try:
-            response = GrentonCluApiClientRegisterResponse(wire_message)
-            _LOGGER.warning("[%s] [TRACE] clientRegister parsed values (%d keys → %d values): %s",
-                            self.clu.id, len(keys), len(response.values), response.values)
-            return response.values
-        except ValueError as e:
-            _LOGGER.error("[%s] Failed to parse register response: %s", self.clu.id, e)
-            return None
-    
     async def execute_action(self, action: GrentonAction) -> bool:
         """Execute an action on the CLU."""
         if not self.protocol:
@@ -139,7 +141,7 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
         self._pending: Dict[str, asyncio.Future[str]] = {}
         self._pending_lock = asyncio.Lock()
         self._response_timeout = 5.0
-        self.subscription_callback: Optional[Callable[[list[GrentonValue]], Awaitable[None]]] = None
+        self.subscription_callback: Optional[Callable[[dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]], Awaitable[None]]] = None
     
     def connection_made(self, transport: asyncio.DatagramTransport) -> None:
         _LOGGER.debug("[%s] UDP connection established", self.api.clu.name)
@@ -157,7 +159,7 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
 
         try:
             plaintext = decrypted.decode().strip()
-            _LOGGER.warning("[%s] [TRACE] incoming plaintext: %s", self.api.clu.name, plaintext)
+            _LOGGER.debug("[%s] [TRACE] incoming plaintext: %s", self.api.clu.name, plaintext)
 
         except Exception:
             _LOGGER.warning("[%s] Failed to decode decrypted message: %s",
@@ -196,9 +198,9 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
                     if self.subscription_callback:
                         try:
                             notification = GrentonCluApiClientReportNotification(wire_message)
-                            _LOGGER.warning("[%s] [TRACE] clientReport notification values: %s",
+                            _LOGGER.debug("[%s] [TRACE] clientReport notification values: %s",
                                             self.api.clu.name, notification.values)
-                            await self.subscription_callback(notification.values)
+                            await self.subscription_callback(self.api.report_values(notification))
                         except ValueError as e:
                             _LOGGER.error("[%s] Failed to parse client report: %s", self.api.clu.name, e)
                     else:

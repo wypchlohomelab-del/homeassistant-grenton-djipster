@@ -95,12 +95,7 @@ class GrentonCoordinator(DataUpdateCoordinator):
             keys = clu_state.get_subscription_order()
             values = await api.register_component_states(keys)
             if values:
-                # Update state by zipping keys with values
-                for key, value in zip(keys, values):
-                    if isinstance(key, GrentonCluStateVariableKey):
-                        clu_state.set_variable(key, value)
-                    elif isinstance(key, GrentonCluStateAttributeKey): # type: ignore
-                        clu_state.set_attribute(key, value)
+                clu_state.update_state(values)
                 self.async_set_updated_data(self.state.__dict__)
         except Exception as e:
             _LOGGER.error("[%s] Error during registration: %s", clu_id, e)
@@ -153,12 +148,12 @@ class GrentonCoordinator(DataUpdateCoordinator):
         await asyncio.sleep(0.5)
         await self._send_register(clu_id)
     
-    async def _process_report(self, clu_id: str, values: list[GrentonValue]) -> None:
+    async def _process_report(self, clu_id: str, values: dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]) -> None:
         """Process a report from a CLU and update state values.
         
         Args:
             clu_id: The CLU identifier
-            values: Parsed values from the report
+            values: The report's values by key
         """
         clu_state = self.state.clus[clu_id]
         clu_state.update_state(values)
@@ -203,7 +198,7 @@ class GrentonCoordinator(DataUpdateCoordinator):
             
             # Set subscription callback to handle reports
             if api.protocol:
-                async def handle_subscription(values: list[GrentonValue]) -> None:
+                async def handle_subscription(values: dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]) -> None:
                     await self._process_report(api.clu.id, values)
                 api.protocol.subscription_callback = handle_subscription
             else:
