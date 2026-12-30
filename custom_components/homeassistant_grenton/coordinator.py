@@ -36,6 +36,7 @@ class GrentonCoordinator(DataUpdateCoordinator):
         
         # Map CLU IDs to their API instances
         self._apis: dict[str, GrentonCluApi] = {}
+        self._refresh_timers: dict[str, asyncio.TimerHandle] = {}
 
         # Use per-CLU key when available; fall back to the shared encryption
         for clu in clus:
@@ -140,13 +141,16 @@ class GrentonCoordinator(DataUpdateCoordinator):
                 return
             # CLU does not always send a clientReport for execute-triggered changes,
             # so re-register 0.5 s after the action to pull the confirmed state.
-            asyncio.create_task(self._refresh_state_after_action(action.clu_id))
+            self._refresh_state_after_action(action.clu_id)
         except Exception as e:
             _LOGGER.error("[%s] Error executing action: %s", action.clu_id, e)
 
-    async def _refresh_state_after_action(self, clu_id: str) -> None:
-        await asyncio.sleep(0.5)
-        await self._send_register(clu_id)
+    def _refresh_state_after_action(self, clu_id: str) -> None:
+        """Once per CLU, 0.5 s after the last action of a series: a whole room is one refresh, not one per lamp."""
+        if timer := self._refresh_timers.pop(clu_id, None):
+            timer.cancel()
+        self._refresh_timers[clu_id] = self.hass.loop.call_later(
+            0.5, lambda: self.hass.async_create_task(self._send_register(clu_id)))
     
     async def _process_report(self, clu_id: str, values: dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]) -> None:
         """Process a report from a CLU and update state values.
@@ -223,6 +227,10 @@ class GrentonCoordinator(DataUpdateCoordinator):
             except asyncio.CancelledError:
                 pass
             _LOGGER.debug("Cancelled register task")
+        
+        for timer in self._refresh_timers.values():
+            timer.cancel()
+        self._refresh_timers.clear()
         
         # Disconnect all APIs
         disconnect_tasks: list[Any] = []

@@ -141,6 +141,10 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
         self._pending: Dict[str, asyncio.Future[str]] = {}
         self._pending_lock = asyncio.Lock()
         self._response_timeout = 5.0
+        # The CLU loses requests that arrive while it is busy with another one, so they take turns.
+        self._queue = asyncio.Lock()
+        self._turn = 1.0        # a silent CLU holds up the next request this long, not the whole timeout
+        self._max_wait = 10.0   # a request that waited longer is dropped: nobody expects it to act any more
         self.subscription_callback: Optional[Callable[[dict[GrentonCluStateVariableKey | GrentonCluStateAttributeKey, GrentonValue]], Awaitable[None]]] = None
     
     def connection_made(self, transport: asyncio.DatagramTransport) -> None:
@@ -211,7 +215,7 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
         asyncio.create_task(_complete())
     
     async def send_request(self, request: Any, message_id: Optional[str] = None) -> Optional[str]:
-        """Send a request to the CLU and wait for response.
+        """Send a request to the CLU and wait for response. Requests go out one at a time, in order.
         
         Args:
             request: Request object implementing GrentonCluApiRequest protocol
@@ -232,32 +236,36 @@ class GrentonCluApiProtocol(asyncio.DatagramProtocol):
             _LOGGER.error("[%s] Failed to encrypt request", self.api.clu.name)
             return None
         
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        
-        async with self._pending_lock:
-            self._pending[msg_id] = future
-        
         try:
-            self.api.transport.sendto(encrypted, (self.api.clu.ip, self.api.clu.port))
-            _LOGGER.debug("[%s][%s] Sent: %s", self.api.clu.name, msg_id, request.raw)
-        except Exception as e:
-            async with self._pending_lock:
-                self._pending.pop(msg_id, None)
-            _LOGGER.error("[%s][%s] Failed to send request: %s", 
-                        self.api.clu.name, msg_id, e)
+            await asyncio.wait_for(self._queue.acquire(), timeout=self._max_wait)
+        except asyncio.TimeoutError:
+            _LOGGER.warning("[%s][%s] Not sent: waited more than %.0f s for its turn",
+                            self.api.clu.name, msg_id, self._max_wait)
             return None
         
+        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         try:
-            return await asyncio.wait_for(future, timeout=self._response_timeout)
+            try:
+                # Closed while this request waited for its turn
+                if not self.api.transport:
+                    return None
+                self._pending[msg_id] = future
+                self.api.transport.sendto(encrypted, (self.api.clu.ip, self.api.clu.port))
+                _LOGGER.debug("[%s][%s] Sent: %s", self.api.clu.name, msg_id, request.raw)
+                await asyncio.wait({future}, timeout=self._turn)
+            except Exception as e:
+                _LOGGER.error("[%s][%s] Failed to send request: %s", 
+                            self.api.clu.name, msg_id, e)
+                return None
+            finally:
+                self._queue.release()
+            
+            return await asyncio.wait_for(future, timeout=max(0.0, self._response_timeout - self._turn))
         except asyncio.TimeoutError:
-            async with self._pending_lock:
-                self._pending.pop(msg_id, None)
             _LOGGER.warning("[%s][%s] Request timeout", self.api.clu.name, msg_id)
             return None
-        except Exception:
-            async with self._pending_lock:
-                self._pending.pop(msg_id, None)
-            raise
+        finally:
+            self._pending.pop(msg_id, None)
     
     def error_received(self, exc: Exception) -> None:
         _LOGGER.error("[%s] UDP error: %s", self.api.clu.name, exc)
